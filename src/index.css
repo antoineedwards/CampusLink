@@ -1,9 +1,9 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Lora:ital,wght@0,400..600;1,400..600&display=swap');
 @import 'tailwindcss';
 
 @theme {
   --font-sans: 'Instrument Sans', sans-serif;
-  --font-display: 'Fraunces', Georgia, serif;
+  --font-display: 'Lora', Georgia, serif;
   --font-mono: 'JetBrains Mono', monospace;
   --color-paper: #F5F0E6;
   --color-card: #FFFBF3;
