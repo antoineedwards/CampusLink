@@ -1,10 +1,37 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap');
 @import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Instrument Sans', sans-serif;
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --color-paper: #F5F0E6;
+  --color-card: #FFFBF3;
+  --color-mist: #ECEFEA;
+  --color-ink: #17201C;
+  --color-pine: #1E4D3B;
+  --color-clay: #C4532D;
+  --color-rust: #A23D22;
+  --color-signal: #E2A62B;
+  --color-stone: #555E57;
+  --color-line: #DDD6C7;
+  --color-blush: #F4E4D7;
+  --color-sage: #E0E9DB;
+  --color-oat: #EFE5D1;
+  --color-dusk: #E3E7E6;
+  --color-danger: #A3321F;
+  --radius-student: 20px;
+}
 
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+
+  body { color: var(--color-ink); background: var(--color-paper); }
+  button:not(:disabled) { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
 
   :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
     outline: 2px solid currentColor;
