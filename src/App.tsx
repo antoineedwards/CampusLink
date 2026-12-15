@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import campusLinkLogo from './campuslink-logo.png'
 
 const icons = {
   today: 'M3 10.5 12 3l9 7.5V21H3z M9 21v-7h6v7',
@@ -29,8 +30,11 @@ function Icon({ name, size = 20, filled = false }: { name: IconName; size?: numb
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d={icons[name]} /></svg>
 }
 
-function Brand() {
-  return <div className="flex items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-pine text-card"><svg width="27" height="27" viewBox="0 0 30 30" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true"><path d="m4 22 9-15 5 8 3-5 6 12M8 22l5-8 5 8m3-4 2 4M12 25h11"/><circle cx="21" cy="5" r="1.5" fill="currentColor" stroke="none"/></svg></span><span className="font-display text-[17px] leading-[1.08] font-semibold">Alabama Talent<br/>Connection</span></div>
+function Brand({ onNavy = false }: { onNavy?: boolean }) {
+  const [failed, setFailed] = useState(false)
+  return <div className={`flex min-h-10 w-44 min-w-0 max-w-full items-center ${onNavy ? 'rounded-lg bg-white px-2' : ''}`}>
+    {failed ? <span className="font-display text-lg font-semibold text-brand-navy">CampusLink</span> : <img src={campusLinkLogo} alt="CampusLink" width={960} height={190} className="h-auto w-full" onError={() => setFailed(true)}/>}
+  </div>
 }
 
 function Contours({ stamp = false }: { stamp?: boolean }) {
@@ -99,8 +103,8 @@ const sTabs: { text: string; icon: IconName }[] = [{ text: 'Today', icon: 'today
 const eTabs: typeof sTabs = [{ text: 'Pulse', icon: 'today' }, { text: 'Talent', icon: 'search' }, { text: 'Roles', icon: 'case' }, { text: 'Inbox', icon: 'inbox' }, { text: 'Company', icon: 'you' }]
 
 function Button({ children, onClick, variant = 'primary', type = 'button', disabled = false, className = '' }: { children: ReactNode; onClick?: () => void; variant?: 'primary' | 'outline' | 'text'; type?: 'button' | 'submit'; disabled?: boolean; className?: string }) {
-  const style = variant === 'primary' ? 'bg-[var(--action)] text-white hover:brightness-90' : variant === 'outline' ? 'border border-line bg-card text-ink hover:bg-paper' : 'text-[var(--action)] hover:underline'
-  return <button type={type} onClick={onClick} disabled={disabled} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50 ${style} ${className}`}>{children}</button>
+  const style = variant === 'primary' ? 'bg-[var(--button-fill)] text-[color:var(--button-text)] hover:brightness-105' : variant === 'outline' ? 'border border-line bg-card text-ink hover:bg-mist' : 'text-[var(--action)] hover:underline'
+  return <button type={type} onClick={onClick} disabled={disabled} className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-brand-navy disabled:opacity-50 ${style} ${className}`}>{children}</button>
 }
 function IconButton({ icon, text, onClick, active }: { icon: IconName; text: string; onClick: () => void; active?: boolean }) {
   return <button type="button" aria-label={text} aria-pressed={active} onClick={onClick} className="grid size-11 shrink-0 place-items-center rounded-xl text-stone hover:bg-paper hover:text-rust aria-pressed:text-rust"><Icon name={icon} size={19} filled={active}/></button>
@@ -352,7 +356,7 @@ export default function App() {
     if (onboard === 0) return <section className={`${card} relative isolate mx-auto flex min-h-[31rem] max-w-5xl items-center overflow-hidden bg-blush text-rust`}>
       <Contours stamp/>
       <div className="relative z-10 w-full px-5 py-9 sm:w-[62%] sm:px-10 sm:py-14 lg:px-14">
-        <p className={`${label} mb-3 flex items-center gap-2`}><Icon name="explore" size={16}/> Alabama Talent Connection</p>
+        <p className={`${label} mb-3 flex items-center gap-2`}><Icon name="explore" size={16}/> Alabama’s talent network</p>
         <h1 className="max-w-lg font-display text-[clamp(2.5rem,6vw,4.5rem)] leading-[1.02] tracking-tight text-ink">Be found for <em className="text-rust">what you can do.</em></h1>
         <p className="mt-4 max-w-sm text-stone">Alabama employers look for students by skill, not just by resume. You choose who sees you.</p>
         <div className="mt-6 grid max-w-sm gap-2">
@@ -457,27 +461,31 @@ export default function App() {
     return null
   }
 
-  if (onboard >= 0) return <div className={`min-h-screen ${employer && onboard > 0 ? 'bg-mist [--action:var(--color-pine)]' : 'bg-paper [--action:var(--color-rust)]'}`}>
+  const skin = employer && onboard !== 0
+    ? 'bg-mist [--action:var(--color-brand-navy)] [--button-fill:var(--color-brand-navy)] [--button-text:var(--color-white)]'
+    : 'bg-paper [--action:var(--color-brand-navy)] [--button-fill:var(--color-brand-orange)] [--button-text:var(--color-brand-navy)]'
+
+  if (onboard >= 0) return <div className={`min-h-screen ${skin}`}>
     <header className="border-b border-line bg-card"><div className="mx-auto flex min-h-17 max-w-6xl items-center justify-between gap-3 px-4 sm:px-7 max-md:pt-[max(3rem,env(safe-area-inset-top))] max-md:pb-3"><Brand/><span className={`${label} rounded-full border border-line px-2.5 py-1 text-stone`}>Demo</span></div></header>
     <main ref={homeHeading} tabIndex={-1} className="mx-auto max-w-6xl px-4 py-6 outline-none sm:px-7 sm:py-10">{onboarding()}<footer className="mx-auto mt-5 max-w-5xl text-sm text-stone">Sample data only. Changes last until reload.</footer></main>
     {modal && <Sheet key={modal} title={modal} close={() => setModal('')}>{modalContent()}</Sheet>}
   </div>
 
-  return <div className={`min-h-screen ${employer ? 'bg-mist [--action:var(--color-pine)]' : 'bg-paper [--action:var(--color-rust)]'}`}>
+  return <div className={`min-h-screen ${skin}`}>
     <aside className={`fixed inset-y-0 left-0 z-20 hidden w-56 flex-col border-r border-line p-5 md:flex lg:w-60 lg:p-6 ${employer ? 'bg-ink text-white' : 'bg-card'}`}>
-      <Brand/><div className={`my-7 h-px ${employer ? 'bg-white/20' : 'bg-line'}`}/><p className={`${label} mb-2 px-2 ${employer ? 'text-mist' : 'text-stone'}`}>{employer ? 'Recruiter workspace' : 'Student workspace'}</p>
-      <nav aria-label="Main navigation" className="grid gap-1">{navigation.map(item => <button key={item.text} aria-current={item.text === tab ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold ${item.text === tab ? employer ? 'bg-pine text-white' : 'bg-blush text-rust' : employer ? 'hover:bg-white/10' : 'text-stone hover:bg-paper'}`} onClick={() => {setOnboard(-1); go(item.text)}}><Icon name={item.icon} size={19}/>{item.text}{item.text === 'Inbox' && !employer && pending.length > 0 && <span className="ml-auto rounded-full bg-card px-2 py-0.5 font-mono text-xs text-rust">{pending.length}</span>}</button>)}</nav>
+      <Brand onNavy={employer}/><div className={`my-7 h-px ${employer ? 'bg-white/20' : 'bg-line'}`}/><p className={`${label} mb-2 px-2 ${employer ? 'text-mist' : 'text-stone'}`}>{employer ? 'Recruiter workspace' : 'Student workspace'}</p>
+      <nav aria-label="Main navigation" className="grid gap-1">{navigation.map(item => <button key={item.text} aria-current={item.text === tab ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold ${item.text === tab ? employer ? 'bg-brand-orange text-brand-navy focus-visible:outline-white' : 'bg-blush text-brand-navy' : employer ? 'hover:bg-white/10' : 'text-stone hover:bg-mist'}`} onClick={() => {setOnboard(-1); go(item.text)}}><Icon name={item.icon} size={19}/>{item.text}{item.text === 'Inbox' && !employer && pending.length > 0 && <span className="ml-auto rounded-full bg-card px-2 py-0.5 font-mono text-xs text-rust">{pending.length}</span>}</button>)}</nav>
       <div className={`mt-auto border-t pt-4 ${employer ? 'border-white/20' : 'border-line'}`}><button className={`flex min-h-12 w-full items-center gap-3 rounded-xl text-left text-sm ${employer ? 'hover:text-sage' : 'hover:text-rust'}`} onClick={() => setModal('Switch experience')}><Icon name="swap" size={18}/><span className="flex-1">Switch experience</span><Icon name="chevron" size={15}/></button><div className={`mt-3 flex items-center gap-3 border-t pt-4 ${employer ? 'border-white/20' : 'border-line'}`}><Monogram mark={employer ? company.mark : initial(profile.name)} person={!employer}/><div className="min-w-0"><p className="truncate text-sm font-bold">{employer ? company.name : profile.name}</p><p className={`text-sm ${employer ? 'text-mist' : 'text-stone'}`}>{employer ? 'Demo recruiter' : `Demo ${profile.type.toLowerCase()}`}</p></div></div></div>
     </aside>
     <div className="md:ml-56 lg:ml-60">
-      <header className={`border-b border-line ${employer ? 'bg-ink text-white' : 'bg-card/65'}`}><div className="mx-auto flex min-h-17 max-w-6xl items-center justify-between gap-2 px-4 sm:px-7 lg:px-10"><div className="md:hidden"><Brand/></div><div className={`hidden md:flex items-center gap-2 text-sm font-semibold ${employer ? 'text-mist' : 'text-stone'}`}><Icon name={navigation.find(i => i.text === tab)?.icon ?? 'today'} size={17}/>{employer ? company.name : tab}{detail && onboard < 0 && <><Icon name="chevron" size={14}/>{detail}</>}</div><div className="flex items-center gap-1 sm:gap-2"><button aria-label="Switch experience" className="grid size-11 place-items-center rounded-xl md:hidden" onClick={() => setModal('Switch experience')}><Icon name="swap" size={18}/></button>{!employer && <button className="flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-card px-2.5 text-sm font-semibold leading-tight text-pine hover:bg-sage" onClick={() => {setOnboard(-1); open('Privacy')}}><Icon name="lock" size={15}/><span>{visibility[vis]}</span></button>}{employer && <span className="hidden text-sm sm:inline">{company.name}</span>}</div></div></header>
+      <header className={`border-b border-line ${employer ? 'bg-ink text-white' : 'bg-card'}`}><div className="mx-auto flex min-h-17 max-w-6xl items-center justify-between gap-2 px-4 sm:px-7 lg:px-10"><div className="min-w-0 md:hidden"><Brand onNavy={employer}/></div><div className={`hidden md:flex items-center gap-2 text-sm font-semibold ${employer ? 'text-mist' : 'text-stone'}`}><Icon name={navigation.find(i => i.text === tab)?.icon ?? 'today'} size={17}/>{employer ? company.name : tab}{detail && onboard < 0 && <><Icon name="chevron" size={14}/>{detail}</>}</div><div className="flex shrink-0 items-center gap-1 sm:gap-2"><button aria-label="Switch experience" className="grid size-11 place-items-center rounded-xl md:hidden" onClick={() => setModal('Switch experience')}><Icon name="swap" size={18}/></button>{!employer && <button className="flex min-h-11 max-w-32 items-center gap-1.5 rounded-full border border-line bg-card px-2.5 text-sm font-semibold leading-tight text-pine hover:bg-sage" onClick={() => {setOnboard(-1); open('Privacy')}}><Icon name="lock" size={15}/><span>{visibility[vis]}</span></button>}{employer && <span className="hidden text-sm sm:inline">{company.name}</span>}</div></div></header>
       <main ref={homeHeading} tabIndex={-1} className="mx-auto max-w-6xl px-4 pt-6 pb-28 outline-none sm:px-7 sm:pt-8 md:pb-8 lg:px-10">
         {detail && <Button className="mb-3 !px-0" variant="text" onClick={backToParent}><Icon name="back" size={17}/> {trail.length ? 'Back' : `Back to ${tab}`}</Button>}
         {detail ? details() : employer ? employerView() : studentView()}
         <footer className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-stone"><span className={`${label} rounded-full border border-line px-2.5 py-1`}>Demo data</span><span className="text-sm">Sample listings, not live openings · Changes last until reload</span></footer>
       </main>
     </div>
-    <nav aria-label="Mobile navigation" className={`fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line pb-[env(safe-area-inset-bottom)] md:hidden ${employer ? 'bg-white' : 'bg-card'}`}>{navigation.map(item => <button key={item.text} aria-current={item.text === tab ? 'page' : undefined} onClick={() => {setOnboard(-1); go(item.text)}} className={`relative flex min-h-15 flex-col items-center justify-center gap-0.5 px-0.5 text-sm font-semibold ${item.text === tab ? 'text-[var(--action)] before:absolute before:top-0 before:h-0.5 before:w-7 before:rounded-full before:bg-current' : 'text-stone'}`}><Icon name={item.icon} size={19}/>{item.text}{item.text === 'Inbox' && !employer && pending.length > 0 && <span className="absolute top-2 right-[22%] size-1.5 rounded-full bg-rust"/>}</button>)}</nav>
+    <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden">{navigation.map(item => <button key={item.text} aria-current={item.text === tab ? 'page' : undefined} onClick={() => {setOnboard(-1); go(item.text)}} className={`relative flex min-h-15 flex-col items-center justify-center gap-0.5 px-0.5 text-sm font-semibold ${item.text === tab ? 'bg-blush text-brand-navy before:absolute before:top-0 before:h-0.5 before:w-7 before:rounded-full before:bg-brand-orange' : 'text-stone'}`}><Icon name={item.icon} size={19}/>{item.text}{item.text === 'Inbox' && !employer && pending.length > 0 && <span className="absolute top-2 right-[22%] size-1.5 rounded-full bg-brand-orange"/>}</button>)}</nav>
     {notice && <div role="status" className="fixed right-4 bottom-20 z-30 max-w-[calc(100%-2rem)] rounded-xl bg-pine px-4 py-3 text-sm text-white shadow-lg md:bottom-5">{notice}</div>}
     {modal && <Sheet title={modal} close={() => setModal('')}>{modalContent()}</Sheet>}
   </div>

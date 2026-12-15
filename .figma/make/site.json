@@ -1,1 +1,11 @@
-{}
+{
+  "title": "CampusLink",
+  "description": "CampusLink brings Alabama students, graduates, and employers together through skills and career opportunities.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

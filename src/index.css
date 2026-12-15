@@ -5,21 +5,23 @@
   --font-sans: 'Instrument Sans', sans-serif;
   --font-display: 'Lora', Georgia, serif;
   --font-mono: 'JetBrains Mono', monospace;
-  --color-paper: #F5F0E6;
-  --color-card: #FFFBF3;
-  --color-mist: #ECEFEA;
-  --color-ink: #17201C;
-  --color-pine: #1E4D3B;
-  --color-clay: #C4532D;
-  --color-rust: #A23D22;
-  --color-signal: #E2A62B;
-  --color-stone: #555E57;
-  --color-line: #DDD6C7;
-  --color-blush: #F4E4D7;
-  --color-sage: #E0E9DB;
-  --color-oat: #EFE5D1;
-  --color-dusk: #E3E7E6;
-  --color-danger: #A3321F;
+  --color-brand-orange: #F27D0A;
+  --color-brand-navy: #031170;
+  --color-white: #FFFFFF;
+  --color-paper: #FFFCF8;
+  --color-card: var(--color-white);
+  --color-mist: #F2F4FC;
+  --color-ink: var(--color-brand-navy);
+  --color-pine: var(--color-brand-navy);
+  --color-clay: var(--color-brand-orange);
+  --color-rust: #934400;
+  --color-signal: var(--color-brand-orange);
+  --color-stone: #454E72;
+  --color-line: #CED3E8;
+  --color-blush: #FFF0E0;
+  --color-sage: #E9EDFF;
+  --color-oat: #FFE5CB;
+  --color-danger: #8E310C;
   --radius-student: 20px;
 }
 
