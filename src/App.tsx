@@ -55,21 +55,21 @@ function Contours({ stamp = false }: { stamp?: boolean }) {
 }
 
 const companies = [
-  { id: 'red', name: 'Red Clay Analytics', mark: 'RC', city: 'Montgomery', field: 'Technology', desc: 'Turning local data into better decisions.', tint: 'bg-blush text-rust' },
+  { id: 'red', name: 'Meta', mark: 'M', city: 'Montgomery', field: 'Technology', desc: 'Explore hands-on data center operations in this demo.', tint: 'bg-blush text-rust' },
   { id: 'rocket', name: 'Rocket Works', mark: 'RW', city: 'Huntsville', field: 'Aerospace', desc: 'Building the next generation of flight systems.', tint: 'bg-sage text-pine' },
-  { id: 'magnolia', name: 'Magnolia Health', mark: 'MH', city: 'Birmingham', field: 'Healthcare', desc: 'Making Alabama healthcare easier to navigate.', tint: 'bg-oat text-ink' },
+  { id: 'magnolia', name: 'Nebius', mark: 'N', city: 'Birmingham', field: 'Cloud infrastructure', desc: 'Explore operations for AI cloud infrastructure in this demo.', tint: 'bg-oat text-ink' },
 ]
 type Company = (typeof companies)[number]
 type Job = { id: string; company: string; title: string; city: string; type: string; skills: string[]; desc: string; status: 'Active' | 'Paused' | 'Closed'; closes?: string }
 const seedJobs: Job[] = [
-  { id: 'data', company: 'red', title: 'Junior Data Analyst', city: 'Montgomery', type: 'Full-time', skills: ['Python', 'SQL', 'Excel', 'Data visualization', 'Statistics', 'Tableau'], desc: 'Help local teams make sense of their data. You’ll clean datasets, build clear dashboards, and share findings with community partners.', status: 'Active' },
+  { id: 'data', company: 'red', title: 'Data Center Technician', city: 'Montgomery', type: 'Full-time', skills: ['Python', 'Linux', 'Server hardware', 'Networking', 'Structured cabling', 'Troubleshooting'], desc: 'In this sample role, you’ll install and maintain servers, diagnose hardware and network issues, and document repairs so the next shift can pick up where you left off.', status: 'Active' },
   { id: 'software', company: 'rocket', title: 'Software Engineering Intern', city: 'Huntsville', type: 'Internship', skills: ['Python', 'Git', 'SQL', 'REST APIs', 'Testing'], desc: 'Work alongside flight software engineers to build internal tools and automate checks on mission data.', status: 'Active' },
-  { id: 'operations', company: 'magnolia', title: 'Operations Associate', city: 'Birmingham', type: 'Full-time', skills: ['Excel', 'SQL', 'Statistics', 'Process mapping', 'Communication'], desc: 'Support the team improving everyday operations across a network of Alabama clinics.', status: 'Active' },
+  { id: 'operations', company: 'magnolia', title: 'Operations Associate', city: 'Birmingham', type: 'Full-time', skills: ['Excel', 'SQL', 'Statistics', 'Process mapping', 'Communication'], desc: 'In this sample role, you’ll track operational metrics, document workflows, and help coordinate day-to-day cloud infrastructure operations.', status: 'Active' },
 ]
 const schools = ['Alabama State University', 'Tuskegee University']
 const visibility = ['Private', 'Followed companies', 'Approved employers', 'Paused']
 const visibilityCopy = ['Only you can see your profile.', 'Only companies you follow can see a short version of your profile.', 'Approved Alabama employers can find you in demo search.', 'Hidden for now. Your profile stays in this session.']
-const seedProfile = { name: 'Antoine Carter', school: schools[0], major: 'Computer Science', grad: '2027', type: 'Student', headline: 'Curious about data and how it can serve my community.', skills: 'Python, SQL, Excel, Data visualization, Statistics, Git', proof: 'Built a Python dashboard to track neighborhood transit access.' }
+const seedProfile = { name: 'Antoine Edwards', school: schools[0], major: 'Computer Science', grad: '2027', type: 'Student', headline: 'Curious about data and how it can serve my community.', skills: 'Python, SQL, Excel, Data visualization, Statistics, Git', proof: 'Built a Python dashboard to track neighborhood transit access.' }
 const otherProfiles = [
   { ...seedProfile, name: 'Maya Brooks', school: schools[1], major: 'Computer Science', headline: 'Data storytelling and accessible software.', skills: 'Python, SQL, Tableau, Git', proof: 'Built a Tableau dashboard for campus food access.', grad: '2027' },
   { ...seedProfile, name: 'Jordan Ellis', major: 'Information Systems', headline: 'Interested in making everyday systems work better.', skills: 'Excel, SQL, Process mapping', proof: 'Mapped the student help desk workflow for a capstone project.', grad: '2028' },
@@ -77,7 +77,7 @@ const otherProfiles = [
 ]
 type Profile = typeof seedProfile
 type Thread = { candidate: string; text: string; status: string; messages: { from: string; text: string }[] }
-const seedThread: Thread = { candidate: seedProfile.name, text: 'Your transit dashboard caught my eye. Could we talk about the Junior Data Analyst role?', status: 'Pending', messages: [] }
+const seedThread: Thread = { candidate: seedProfile.name, text: `Your Python project caught my eye. Could we talk about the ${seedJobs[0].title} role?`, status: 'Pending', messages: [] }
 const stages = ['Saved', 'Contacted', 'Talking', 'Interview', 'Closed']
 const skillList = (skills: string) => skills.split(',').map(s => s.trim()).filter(Boolean)
 const initial = (value: string) => value.trim().split(/\s+/).slice(0, 2).map(s => s[0]?.toUpperCase()).join('')
@@ -140,7 +140,7 @@ export default function App() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState({ city: '', school: '', type: '', skill: '', field: '', interested: false })
   const [target, setTarget] = useState('data')
-  const [node, setNode] = useState('Tableau')
+  const [node, setNode] = useState(() => seedJobs[0].skills.find(skill => !matching(seedJobs[0], seedProfile).includes(skill)) ?? '')
   const [resources, setResources] = useState<Record<string, number>>({})
   const [onboard, setOnboard] = useState(-1)
   const [interests, setInterests] = useState<string[]>([])
@@ -336,7 +336,7 @@ export default function App() {
       <header className={`border-b border-line ${employer ? 'bg-ink text-white' : 'bg-card/65'}`}><div className="mx-auto flex min-h-17 max-w-6xl items-center justify-between gap-2 px-4 sm:px-7 lg:px-10"><div className="md:hidden"><Brand/></div><div className={`hidden md:flex items-center gap-2 text-sm font-semibold ${employer ? 'text-mist' : 'text-stone'}`}><Icon name={navigation.find(i => i.text === tab)?.icon ?? 'today'} size={17}/>{employer ? company.name : tab}{detail && onboard < 0 && <><Icon name="chevron" size={14}/>{detail}</>}</div><div className="flex items-center gap-1 sm:gap-2"><button aria-label="Switch experience" className="grid size-11 place-items-center rounded-xl md:hidden" onClick={() => setModal('Switch experience')}><Icon name="swap" size={18}/></button>{!employer && <button className="flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-card px-2.5 text-sm font-semibold leading-tight text-pine hover:bg-sage" onClick={() => {setOnboard(-1); open('Privacy')}}><Icon name="lock" size={15}/><span>{visibility[vis]}</span></button>}{employer && <span className="hidden text-sm sm:inline">{company.name}</span>}</div></div></header>
       <main ref={homeHeading} tabIndex={-1} className="mx-auto max-w-6xl px-4 pt-6 pb-28 outline-none sm:px-7 sm:pt-8 md:pb-8 lg:px-10">
         {onboard >= 0 ? onboarding() : <>{detail && <Button className="mb-3 !px-0" variant="text" onClick={() => setDetail('')}><Icon name="back" size={17}/> Back to {tab}</Button>}{detail ? details() : employer ? employerView() : studentView()}</>}
-        <footer className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-stone"><span className={`${label} rounded-full border border-line px-2.5 py-1`}>Demo data</span><span className="text-sm">Fictional records · Changes last until reload</span></footer>
+        <footer className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-stone"><span className={`${label} rounded-full border border-line px-2.5 py-1`}>Demo data</span><span className="text-sm">Sample listings, not live openings · Changes last until reload</span></footer>
       </main>
     </div>
     <nav aria-label="Mobile navigation" className={`fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line pb-[env(safe-area-inset-bottom)] md:hidden ${employer ? 'bg-white' : 'bg-card'}`}>{navigation.map(item => <button key={item.text} aria-current={item.text === tab ? 'page' : undefined} onClick={() => {setOnboard(-1); go(item.text)}} className={`relative flex min-h-15 flex-col items-center justify-center gap-0.5 px-0.5 text-sm font-semibold ${item.text === tab ? 'text-[var(--action)] before:absolute before:top-0 before:h-0.5 before:w-7 before:rounded-full before:bg-current' : 'text-stone'}`}><Icon name={item.icon} size={19}/>{item.text}{item.text === 'Inbox' && !employer && pending.length > 0 && <span className="absolute top-2 right-[22%] size-1.5 rounded-full bg-rust"/>}</button>)}</nav>
