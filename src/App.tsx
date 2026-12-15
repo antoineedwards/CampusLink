@@ -42,9 +42,9 @@ function Contours({ stamp = false }: { stamp?: boolean }) {
     })
     return <polyline key={n} points={points.join(' ')} />
   })
-  return <svg aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 h-full w-full sm:w-[66%]" viewBox="0 0 540 255" preserveAspectRatio="xMidYMid slice">
-    <g fill="none" stroke="currentColor" opacity={stamp ? .22 : .13} strokeWidth="1">{rings}</g>
-    {stamp && <g transform="translate(345 122)" fill="none" stroke="currentColor" strokeWidth="1.2" className="hidden sm:block">
+  return <svg aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 h-full w-full mask-[linear-gradient(to_right,transparent_16%,black_85%)] sm:w-[66%] sm:mask-[linear-gradient(to_right,transparent,black_60%)]" viewBox="0 0 540 255" preserveAspectRatio="xMidYMid slice">
+    <g fill="none" stroke="currentColor" strokeWidth="1" className="opacity-[.04] sm:opacity-[.08]">{rings}</g>
+    {stamp && <g transform="translate(345 122)" fill="none" stroke="currentColor" strokeWidth="1.2" className="hidden opacity-45 md:block">
       <circle r="70" opacity=".62" fill="var(--color-blush)"/><circle r="61" strokeDasharray="2 4" opacity=".6"/>
       <path d="M-23-32h34l3 7 1 13 7 18-2 20-32 1 1 7-10 1-5-25z" strokeWidth="1.6"/>
       <path d="m-4 1 2-6 2 6 6 2-6 2-2 6-2-6-6-2z" fill="currentColor" stroke="none"/>
