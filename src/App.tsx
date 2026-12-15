@@ -75,7 +75,14 @@ const otherProfiles = [
   { ...seedProfile, name: 'Jordan Ellis', major: 'Information Systems', headline: 'Interested in making everyday systems work better.', skills: 'Excel, SQL, Process mapping', proof: 'Mapped the student help desk workflow for a capstone project.', grad: '2028' },
   { ...seedProfile, name: 'Nia Williams', school: schools[1], major: 'Electrical Engineering', headline: 'Hands-on with embedded systems and testing.', skills: 'Python, Git, Testing', proof: 'Developed test scripts for a student robotics team.', grad: '2027' },
 ]
-type Profile = typeof seedProfile
+type Profile = typeof seedProfile & { experience?: string; certification?: string; graduationMonth?: string }
+const resumeSections = [
+  { title: 'Education', key: 'major', item: 'Computer Science' },
+  { title: 'Skills', key: 'skills', item: 'Linux', evidence: 'Configured a Linux lab machine and documented the setup.' },
+  { title: 'Experience', key: 'experience', item: 'Campus IT help desk volunteer' },
+  { title: 'Projects', key: 'proof', item: 'Set up a Linux home lab and documented how to troubleshoot failed services.' },
+  { title: 'Certifications', key: 'certification', item: 'CompTIA A+', uncertain: true },
+] as const
 type Thread = { candidate: string; text: string; status: string; messages: { from: string; text: string }[] }
 const seedThread: Thread = { candidate: seedProfile.name, text: `Your Python project caught my eye. Could we talk about the ${seedJobs[0].title} role?`, status: 'Pending', messages: [] }
 const stages = ['Saved', 'Contacted', 'Talking', 'Interview', 'Closed']
@@ -110,6 +117,22 @@ function Empty({ children }: { children: ReactNode }) {
 function Field({ name, children }: { name: string; children: ReactNode }) {
   return <label className="grid min-w-0 gap-1.5 text-sm font-semibold">{name}{children}</label>
 }
+function DemoCode({ onVerified }: { onVerified: () => void }) {
+  const [code, setCode] = useState('')
+  const [error, setError] = useState(false)
+  return <form className="grid gap-4" onSubmit={e => { e.preventDefault(); if (code === '123456') onVerified(); else setError(true) }}>
+    <p className="text-sm text-stone">No email was sent. Enter <strong>123456</strong> to simulate verification.</p>
+    <label className="relative block w-fit max-w-full">
+      <span className="sr-only">Six-digit demo verification code</span>
+      <input className="peer absolute inset-0 h-full w-full opacity-0" inputMode="numeric" maxLength={6} value={code} aria-invalid={error} aria-describedby={error ? 'code-error' : undefined} onChange={e => {setCode(e.target.value.replace(/\D/g, '')); setError(false)}}/>
+      <span aria-hidden="true" className="grid grid-cols-6 gap-1 rounded-lg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 sm:gap-2">
+        {Array.from({ length: 6 }, (_, i) => <span key={i} className={`grid h-12 w-10 place-items-center rounded-lg border border-line font-mono text-lg sm:w-12 ${code[i] ? 'bg-sage text-pine' : 'bg-card'}`}>{code[i] ?? '–'}</span>)}
+      </span>
+    </label>
+    {error && <p id="code-error" role="alert" className="text-sm text-danger">That code doesn’t match. Try 123456.</p>}
+    <Button type="submit" disabled={code.length !== 6}>Verify demo email</Button>
+  </form>
+}
 function Sheet({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { const dialog = ref.current; dialog?.showModal(); return () => dialog?.close() }, [])
@@ -123,6 +146,7 @@ export default function App() {
   const employer = role === 'employer'
   const [tab, setTab] = useState('Today')
   const [detail, setDetail] = useState('')
+  const [trail, setTrail] = useState<{ detail: string; id: string; roleView: string }[]>([])
   const [modal, setModal] = useState('')
   const [notice, setNotice] = useState('')
   const [profile, setProfile] = useState<Profile>(seedProfile)
@@ -142,11 +166,18 @@ export default function App() {
   const [target, setTarget] = useState('data')
   const [node, setNode] = useState(() => seedJobs[0].skills.find(skill => !matching(seedJobs[0], seedProfile).includes(skill)) ?? '')
   const [resources, setResources] = useState<Record<string, number>>({})
-  const [onboard, setOnboard] = useState(-1)
+  const [onboard, setOnboard] = useState(0)
   const [interests, setInterests] = useState<string[]>([])
   const [suggestion, setSuggestion] = useState('Tableau')
   const [fileName, setFileName] = useState('')
   const [fileError, setFileError] = useState('')
+  const [resumeConsent, setResumeConsent] = useState(false)
+  const [parseStep, setParseStep] = useState(0)
+  const [reviewStep, setReviewStep] = useState(0)
+  const [reviewValues, setReviewValues] = useState<string[]>([])
+  const [reviewChoices, setReviewChoices] = useState<Record<number, 'keep' | 'skip'>>({})
+  const [editingResume, setEditingResume] = useState(false)
+  const [pickerQuery, setPickerQuery] = useState('')
   const [roleDraft, setRoleDraft] = useState<Job | null>(null)
   const [roleStep, setRoleStep] = useState(0)
   const [roleView, setRoleView] = useState('Applicants')
@@ -173,15 +204,32 @@ export default function App() {
   useEffect(() => {
     if (navigated.current) { window.scrollTo(0, 0); homeHeading.current?.focus({ preventScroll: true }) }
     navigated.current = true
-  }, [tab, detail, role, onboard])
+  }, [tab, detail, role, onboard, reviewStep])
+  useEffect(() => {
+    if (onboard !== 8) return
+    const timers = [window.setTimeout(() => setParseStep(1), 450), window.setTimeout(() => setParseStep(2), 900), window.setTimeout(() => setOnboard(9), 1450)]
+    return () => timers.forEach(timer => window.clearTimeout(timer))
+  }, [onboard])
   useEffect(() => { if (notice) { const timer = window.setTimeout(() => setNotice(''), 3500); return () => window.clearTimeout(timer) } }, [notice])
-  const go = (next: string) => { setTab(next); setDetail(''); setQuery('') }
-  const open = (next: string, id = '') => { setDetail(next); setActiveId(id); setRoleView('Applicants') }
+  const go = (next: string) => { setTab(next); setDetail(''); setTrail([]); setQuery('') }
+  const open = (next: string, id = '') => {
+    setTrail(prev => detail ? [...prev, { detail, id: activeId, roleView }] : [])
+    setDetail(next); setActiveId(id); setRoleView('Applicants')
+  }
+  const backToParent = () => {
+    const parent = trail[trail.length - 1]
+    setDetail(parent?.detail ?? '')
+    setActiveId(parent?.id ?? '')
+    setRoleView(parent?.roleView ?? 'Applicants')
+    setTrail(prev => prev.slice(0, -1))
+  }
+  const enterDemo = (next: 'student' | 'employer') => { setRole(next); go(next === 'student' ? 'Today' : 'Pulse'); setOnboard(-1); setModal('') }
   const changeRole = () => { setRole(employer ? 'student' : 'employer'); go(employer ? 'Today' : 'Pulse'); setOnboard(-1); setModal(''); setFilter({ city: '', school: '', type: '', skill: '', field: '', interested: false }) }
   const toggleSave = (id: string) => setSaved(prev => prev.includes(id) ? prev.filter(j => j !== id) : [...prev, id])
   const companyFor = (id: string) => [company, ...companies].find(c => c.id === id) ?? companies[0]
   const updateThread = (name: string, status: string) => setThreads(prev => prev.map(t => t.candidate === name ? { ...t, status } : t))
-  const begin = (next: 'student' | 'employer') => { setRole(next); go(next === 'student' ? 'Today' : 'Pulse'); setOnboard(1); setModal(''); if (next === 'student') { setVis(0); setContact('No one right now') } }
+  const begin = (next: 'student' | 'employer') => { setRole(next); go(next === 'student' ? 'Today' : 'Pulse'); setOnboard(1); setModal(''); if (next === 'student') { setVis(0); setContact('No one right now'); setFileName(''); setFileError(''); setResumeConsent(false) } }
+  const aimFor = (job: Job) => { setTarget(job.id); setNode(job.skills.find(skill => !matching(job, profile).includes(skill)) ?? '') }
   const startRole = (job?: Job) => {
     setRoleDraft(job ?? { id: `job-${Date.now()}`, title: '', city: company.city, type: 'Full-time', company: company.id, skills: [], desc: '', status: 'Active' })
     setRoleStep(0); open('New role')
@@ -223,7 +271,9 @@ export default function App() {
       const showJobs = publicJobs.filter(j => included(`${j.title} ${j.city} ${companyFor(j.company).name} ${j.skills.join(' ')}`) && (!filter.city || j.city === filter.city) && (!filter.type || j.type === filter.type) && (!filter.skill || j.skills.some(s => norm(s).includes(norm(filter.skill)))) && (!filter.interested || matching(j, profile).length > 0))
       return <>{headline('Discover locally', 'Explore', 'Find Alabama companies and roles that fit what you want to do.')}<div className="mb-4 inline-block">{segmented(['Companies', 'Roles'], explore, setExplore)}</div>{search(explore === 'Companies' ? 'Search companies' : 'Search roles or skills')}{explore === 'Roles' ? (showJobs.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{showJobs.map(jobCard)}</div> : <Empty>No roles match your search.</Empty>) : (showCompanies.length ? <div className="grid gap-3">{showCompanies.map(c => <div key={c.id} className={`${card} flex flex-wrap items-center gap-3 p-4`}><Monogram mark={c.mark} tint={c.tint}/><button className="min-h-11 min-w-32 flex-1 text-left hover:text-rust" onClick={() => open('Company detail', c.id)}><span className="block font-display text-xl">{c.name}</span><span className="block text-sm text-stone">{c.desc}</span><span className="block text-sm text-stone">{c.field} · {c.city}</span></button><Button variant="outline" onClick={() => {setActiveId(c.id); setModal(follows[c.id] ? 'Manage follow' : 'Let them know?')}}>{follows[c.id] && <span className="size-2 rounded-full bg-signal"/>}{follows[c.id] ? 'Following' : 'Follow'}</Button></div>)}</div> : <Empty>No companies match your search.</Empty>)}</>
     }
-    if (tab === 'Path') return <>{headline('The trail', 'Your career path', 'A guide to building toward a role, not a promise of a job.')}<div className={`${card} mb-5 p-4`}><Field name="Aiming for"><select className={input} value={target} onChange={e => {setTarget(e.target.value); setNode('')}}>{jobs.map(j => <option key={j.id} value={j.id}>{j.title}</option>)}</select></Field><div className="mt-3"><Fit have={have.length} total={targetJob.skills.length}/></div></div><div className="ml-3 border-l border-pine/40 pl-6"><p className="relative mb-3 font-semibold before:absolute before:top-2 before:-left-[30px] before:size-3 before:rounded-full before:bg-pine">You today</p>{targetJob.skills.map(s => <div key={s} className="relative mb-3"><span className={`absolute top-4 -left-[30px] size-3 rounded-full border border-pine ${have.includes(s) ? 'bg-pine' : resources[s] ? 'bg-pine/40' : 'bg-paper'}`}/><div className={`${card} px-4`}><button aria-expanded={node === s} className="flex min-h-11 w-full items-center justify-between gap-2 text-left font-semibold" onClick={() => setNode(node === s ? '' : s)}>{s}<Icon name={node === s ? 'down' : 'chevron'} size={16}/></button>{node === s && <div className="pb-4 text-sm text-stone">{have.includes(s) ? <>On your profile.{s === 'Python' && ` ${profile.proof}`}</> : <><p>Build toward {s} with a small portfolio project: create a work sample, then write a short note explaining your approach.</p><Button className="mt-2" variant="outline" onClick={() => {setSuggestion(s); setModal('Training resource')}}>{['View project', 'Saved', 'In progress', 'Done'][resources[s] ?? 0]}</Button></>}</div>}</div></div>)}<p className="mt-4 pb-1 font-display text-xl">{targetJob.title}</p></div></>
+    if (tab === 'Path') return <>{headline('The trail', 'Your career path', 'A guide to building toward a role, not a promise of a job.')}
+      <div className={`${card} mb-5 p-4`}><button className="flex min-h-11 w-full items-center justify-between gap-3 text-left" aria-haspopup="dialog" onClick={() => {setPickerQuery(''); setModal('Choose a target role')}}><span><span className="block text-sm text-stone">Aiming for</span><span className="block font-display text-xl">{targetJob.title}</span></span><Icon name="down" size={18}/></button><div className="mt-3"><Fit have={have.length} total={targetJob.skills.length}/></div></div>
+      <div className="ml-3 border-l border-pine/40 pl-6"><p className="relative mb-3 font-semibold before:absolute before:top-2 before:-left-[30px] before:size-3 before:rounded-full before:bg-pine">You today</p>{targetJob.skills.map(s => <div key={s} className="relative mb-3"><span className={`absolute top-4 -left-[30px] size-3 rounded-full border border-pine ${have.includes(s) ? 'bg-pine' : resources[s] ? 'bg-pine/40' : 'bg-paper'}`}/><div className={`${card} px-4`}><button aria-expanded={node === s} className="flex min-h-11 w-full items-center justify-between gap-2 text-left font-semibold" onClick={() => setNode(node === s ? '' : s)}>{s}<Icon name={node === s ? 'down' : 'chevron'} size={16}/></button>{node === s && <div className="pb-4 text-sm text-stone">{have.includes(s) ? <>On your profile.{s === 'Python' && ` ${profile.proof}`}</> : <><p>Build toward {s} with a small portfolio project: create a work sample, then write a short note explaining your approach.</p><Button className="mt-2" variant="outline" onClick={() => {setSuggestion(s); setModal('Training resource')}}>{['View project', 'Saved', 'In progress', 'Done'][resources[s] ?? 0]}</Button></>}</div>}</div></div>)}<p className="mt-4 pb-1 font-display text-xl">{targetJob.title}</p></div></>
     if (tab === 'Inbox') return inbox()
     return <>{headline('Your space', 'You')}<div className={`${card} p-5`}><div className="flex items-start gap-3"><Monogram mark={initial(profile.name)} person large/><div><h2 className="font-display text-2xl">{profile.name}</h2><p className="mt-1 text-sm text-stone">{profile.headline}</p><p className="mt-1 text-sm text-stone">{profile.school} · {profile.major} · {profile.grad}</p></div></div><div className="mt-4 flex max-w-44 gap-1" aria-label="Profile sections completed">{[profile.name, profile.headline, profile.school, profile.skills, profile.proof].map((v, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${v ? 'bg-pine' : 'bg-line'}`}/>)}</div><div className="mt-4 flex flex-wrap gap-2"><Button onClick={() => open('Edit profile')}>Edit profile</Button><Button variant="outline" onClick={() => setModal('Employer preview')}>Preview as employer</Button></div></div><div className={`${card} mt-4 px-4`}>{['Skills & evidence', 'Projects', 'Experience', 'Education', 'Applications', 'Saved roles', 'Privacy', 'Account'].map(s => row(s, () => open(s), s === 'Applications' ? String(Object.keys(applied).length) : s === 'Saved roles' ? String(saved.length) : undefined))}</div></>
   }
@@ -275,7 +325,13 @@ export default function App() {
     if (detail === 'Manage role' && activeJob) return <>{headline(activeJob.status, activeJob.title, `${activeJob.city} · ${activeJob.type}`)}<div className="mb-4 flex flex-wrap gap-2"><Button onClick={() => startRole(activeJob)}>Edit role</Button><Button variant="outline" onClick={() => setJobs(prev => prev.map(j => j.id !== activeJob.id ? j : {...j, status: j.status === 'Active' ? 'Paused' : 'Active'}))}>{activeJob.status === 'Active' ? 'Pause' : ' Reopen'}</Button><Button variant="outline" disabled={activeJob.status === 'Closed'} onClick={() => setJobs(prev => prev.map(j => j.id === activeJob.id ? {...j, status: 'Closed'} : j))}>Close role</Button></div><div className="mb-4 inline-block">{segmented(['Applicants', 'Suggested', 'Details'], roleView, setRoleView)}</div>{roleView === 'Applicants' ? (applied[activeJob.id] ? <div className={`${tile} p-4`}>{profileProjection(applied[activeJob.id].profile)}{applied[activeJob.id].note && <p className="mt-3 text-sm">{applied[activeJob.id].note}</p>}</div> : <Empty>No applications yet.</Empty>) : roleView === 'Suggested' ? <div className="grid gap-3 lg:grid-cols-2">{[...candidates].sort((a,b) => matching(activeJob, b).length - matching(activeJob,a).length).map(candidateCard)}</div> : <div className={`${tile} space-y-3 p-4`}><p>{activeJob.desc}</p>{chips(activeJob.skills)}</div>}</>
     if (detail === 'Saved talent') return <>{headline('Private pipeline', 'Saved talent')}<div className="mb-4">{segmented(stages, stage, setStage)}</div><div className="space-y-3">{candidates.filter(p => pipeline[p.name]?.stage === stage).map(p => <div key={p.name}>{candidateCard(p)}{pipeline[p.name].note && <p className="mt-2 text-sm text-stone">Private note: {pipeline[p.name].note}</p>}</div>)}</div>{!candidates.some(p => pipeline[p.name]?.stage === stage) && <Empty>Nobody here yet.</Empty>}</>
     if (detail === 'Company profile' || detail === 'Company settings') return <>{headline('Recruiter workspace', detail)}{companyForm(() => {setNotice('Company updated.'); setDetail('')})}</>
-    if (detail === 'Skills & evidence' || detail === 'Projects' || detail === 'Experience' || detail === 'Education') return <>{headline('Your profile', detail)}<div className={`${card} p-5`}>{detail === 'Skills & evidence' ? chips(skillList(profile.skills), profile.proof ? ['Python'] : [], profile.proof) : <p className="text-sm">{detail === 'Education' ? `${profile.school} · ${profile.major} · ${profile.grad}` : detail === 'Projects' ? profile.proof || 'No project evidence yet.' : 'No experience entries yet.'}</p>}<Button className="mt-4" onClick={() => open('Edit profile')}>Edit profile</Button></div></>
+    if (['Skills & evidence', 'Projects', 'Experience', 'Education'].includes(detail)) return <>{headline('Your profile', detail)}<div className={`${card} space-y-3 p-5`}>
+      {detail === 'Skills & evidence' && <>{chips(skillList(profile.skills), profile.proof ? ['Python'] : [], profile.proof)}{profile.certification && <p className="text-sm">Certification: {profile.certification}</p>}</>}
+      {detail === 'Projects' && <p className="text-sm">{profile.proof || 'No project evidence yet.'}</p>}
+      {detail === 'Experience' && <p className="text-sm">{profile.experience || 'No experience entries yet.'}</p>}
+      {detail === 'Education' && <p className="text-sm">{profile.school} · {profile.major} · {[profile.graduationMonth, profile.grad].filter(Boolean).join(' ')}</p>}
+      <Button onClick={() => open('Edit profile')}>Edit profile</Button>
+    </div></>
     return <>{headline(employer ? 'Recruiter workspace' : 'Your space', detail)}<Empty>{detail === 'Team' ? 'Avery Reed · Demo recruiter' : 'This is a synthetic-data workspace. Changes last until you reload.'}</Empty>{detail === 'Account' && <Button className="mt-4" onClick={() => setOnboard(0)}>Open welcome screen</Button>}</>
   }
 
@@ -285,25 +341,100 @@ export default function App() {
 
   function onboarding() {
     const next = () => setOnboard(onboard + 1)
-    const finish = () => {setOnboard(-1); go(employer ? 'Pulse' : 'Today')}
-    const steps = ['What brings you here?', employer ? 'Find Alabama talent.' : 'Let’s get you set up.', 'Check your inbox.', employer ? 'Set up your company.' : 'Where are you studying?', employer ? 'Company verified for demo.' : 'What do you want to do?', 'Who can find you?', 'How do you want to start?', 'Choose a sample resume.', 'Review suggestions']
+    const finish = () => enterDemo(role)
+    const manual = () => {enterDemo('student'); go('You'); setDetail('Edit profile')}
+    const draftResume = () => {
+      setReviewValues(resumeSections.map(section => section.item)); setReviewChoices({}); setReviewStep(0); setEditingResume(false); setParseStep(0); setOnboard(8)
+    }
+    const section = resumeSections[reviewStep]
+    const lastSection = reviewStep === resumeSections.length - 1
+    const steps = ['', employer ? 'Find Alabama talent.' : 'Let’s get you set up.', 'Check your inbox.', employer ? 'Set up your company.' : 'Where are you studying?', employer ? 'Company verified for demo.' : 'What do you want to do?', 'Who can find you?', 'How do you want to start?', 'Choose a sample resume.', 'Preparing your sample draft.', 'Review suggestions']
+    if (onboard === 0) return <section className={`${card} relative isolate mx-auto flex min-h-[31rem] max-w-5xl items-center overflow-hidden bg-blush text-rust`}>
+      <Contours stamp/>
+      <div className="relative z-10 w-full px-5 py-9 sm:w-[62%] sm:px-10 sm:py-14 lg:px-14">
+        <p className={`${label} mb-3 flex items-center gap-2`}><Icon name="explore" size={16}/> Alabama Talent Connection</p>
+        <h1 className="max-w-lg font-display text-[clamp(2.5rem,6vw,4.5rem)] leading-[1.02] tracking-tight text-ink">Be found for <em className="text-rust">what you can do.</em></h1>
+        <p className="mt-4 max-w-sm text-stone">Alabama employers look for students by skill, not just by resume. You choose who sees you.</p>
+        <div className="mt-6 grid max-w-sm gap-2">
+          <Button onClick={() => begin('student')}>I’m a student or grad <Icon name="arrow" size={17}/></Button>
+          <Button variant="outline" onClick={() => begin('employer')}>I’m hiring</Button>
+          <Button variant="text" onClick={() => setModal('Choose a demo workspace')}>Skip setup and explore the demo</Button>
+        </div>
+      </div>
+    </section>
     return <div className={`${card} relative isolate mx-auto max-w-xl overflow-hidden p-5 sm:p-8`}><Contours/><div className="relative">
-      {onboard > 0 && <Button variant="text" className="!px-0" onClick={() => setOnboard(onboard === 8 ? 6 : onboard - 1)}><Icon name="back" size={17}/> Back</Button>}
-      {headline(onboard === 0 ? 'Alabama Talent Connection' : `Demo setup · Step ${onboard}`, onboard === 0 ? 'Be found for what you can do.' : steps[onboard], onboard === 0 ? 'Alabama employers look for students by skill, not just by resume. You choose who sees you.' : undefined)}
-      {onboard === 0 && <div className="grid gap-2"><Button onClick={() => begin('student')}>I’m a student or grad</Button><Button variant="outline" onClick={() => begin('employer')}>I’m hiring</Button><Button variant="text" onClick={finish}>Return to the demo</Button></div>}
+      <Button variant="text" className="!px-0" onClick={() => {
+        if (onboard === 9 && reviewStep > 0) {setReviewStep(reviewStep - 1); setEditingResume(false)}
+        else setOnboard(onboard >= 8 ? 7 : onboard - 1)
+      }}><Icon name="back" size={17}/> Back</Button>
+      {headline(onboard === 9 ? `Sample review · ${reviewStep + 1} of ${resumeSections.length}` : `Demo setup · ${onboard} of ${employer ? 4 : 9}`, steps[onboard])}
       {onboard === 1 && <form className="grid gap-3" onSubmit={(e: FormEvent<HTMLFormElement>) => {e.preventDefault(); const name = String(new FormData(e.currentTarget).get('name')); if (!employer) {setThreads(prev => prev.map(t => t.candidate === profile.name ? {...t, candidate: name} : t)); setProfile({...profile, name})} next()}}>{!employer && segmented(['Student', 'Graduate'], profile.type, type => setProfile({...profile, type}))}<Field name="Name"><input name="name" className={input} placeholder="Demo name" required/></Field><Field name={employer ? 'Work email (fictional)' : 'School email (fictional)'}><input type="email" name="email" className={input} placeholder="name@example.com" required/></Field><p className="text-sm text-stone">Use fictional details. No account is created.</p><Button type="submit">Continue</Button></form>}
-      {onboard === 2 && <form className="grid gap-3" onSubmit={e => {e.preventDefault(); next()}}><p className="text-sm text-stone">No email was sent. Use <strong>123456</strong> to simulate verification.</p><Field name="Demo verification code"><input className={input} inputMode="numeric" pattern="123456" title="Enter 123456" required maxLength={6}/></Field><Button type="submit">Verify demo email</Button></form>}
-      {onboard === 3 && (employer ? companyForm(next) : <form className="grid gap-3" onSubmit={e => {e.preventDefault(); const data = new FormData(e.currentTarget); setProfile({...profile, major: String(data.get('major')), grad: String(data.get('grad'))}); next()}}>{segmented(schools, profile.school, school => setProfile({...profile, school}))}<Field name="Major"><input className={input} name="major" defaultValue={profile.major} required/></Field><Field name="Graduation year"><input className={input} name="grad" defaultValue={profile.grad} inputMode="numeric" pattern="[0-9]{4}" required/></Field><Button type="submit">Continue</Button></form>)}
+      {onboard === 2 && <DemoCode onVerified={next}/>}
+      {onboard === 3 && (employer ? companyForm(next) : <form className="grid gap-3" onSubmit={e => {e.preventDefault(); const data = new FormData(e.currentTarget); setProfile({...profile, major: String(data.get('major')), grad: String(data.get('grad')), graduationMonth: String(data.get('month'))}); next()}}>
+        <fieldset className="grid gap-2"><legend className="mb-2 text-sm font-semibold">Demo institutions</legend>{schools.map((school, i) => <label key={school} className={`${card} flex min-h-14 items-center gap-3 p-3 has-checked:border-rust`}><input type="radio" name="school" required checked={profile.school === school} onChange={() => setProfile({...profile, school})} className="accent-rust"/><Monogram mark={i === 0 ? 'AS' : 'TU'} tint={i === 0 ? 'bg-sage text-pine' : 'bg-oat text-ink'}/><span><span className="block font-semibold">{school}</span><span className="block text-sm text-stone">{i === 0 ? 'Montgomery' : 'Tuskegee'}</span></span></label>)}</fieldset>
+        <Field name="Major"><input className={input} name="major" defaultValue={profile.major} required/></Field>
+        <div className="grid grid-cols-2 gap-3"><Field name="Graduation month"><select className={input} name="month" defaultValue={profile.graduationMonth ?? 'May'}>{Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat('en', {month: 'long', timeZone: 'UTC'}).format(new Date(Date.UTC(2020, i, 1)))).map(month => <option key={month}>{month}</option>)}</select></Field><Field name="Graduation year"><input className={input} name="grad" defaultValue={profile.grad} inputMode="numeric" pattern="[0-9]{4}" required/></Field></div>
+        <Button type="submit">Continue</Button>
+      </form>)}
       {onboard === 4 && (employer ? <><p className="mb-4 text-sm text-stone">Your company is automatically verified in this demo. No real verification was performed.</p><Button onClick={finish}>Go to Pulse</Button></> : <><p className="mb-3 text-sm text-stone">Pick up to five interests. {interests.length} of 5 selected.</p><div className="flex flex-wrap gap-2">{['Software','Healthcare','Aerospace','Logistics','Finance','Education','Engineering','Manufacturing','Public service','Data','Design','Research'].map(v => <button key={v} aria-pressed={interests.includes(v)} className="min-h-11 rounded-full border border-line px-3 text-sm aria-pressed:bg-rust aria-pressed:text-white" onClick={() => setInterests(prev => prev.includes(v) ? prev.filter(i => i !== v) : prev.length < 5 ? [...prev,v] : prev)}>{v}</button>)}</div><Button className="mt-4" onClick={next}>Continue</Button></>)}
-      {onboard === 5 && <>{dial}<Button className="mt-4" onClick={next}>Save and continue</Button></>}
-      {onboard === 6 && <div className="grid gap-2"><Button onClick={next}><Icon name="file" size={17}/> Try a sample resume</Button><Button variant="outline" onClick={() => {finish(); open('Edit profile')}}>Build it by hand</Button><Button variant="text" onClick={finish}>Skip for now</Button></div>}
-      {onboard === 7 && <form className="grid gap-3" onSubmit={e => {e.preventDefault(); if (!fileName) {setFileError('Select a sample file to continue.'); return} setSuggestion('Tableau'); next()}}><p className="text-sm text-stone">Use a fictional PDF or DOCX up to 5 MB. This demo checks the file name and size but does not read or upload the file.</p><Field name="Choose sample file"><input type="file" className={input} accept=".pdf,.docx" onChange={e => {const file = e.target.files?.[0]; const ok = !!file && /\.(pdf|docx)$/i.test(file.name) && file.size <= 5_000_000; setFileName(ok ? file.name : ''); setFileError(file && !ok ? 'Choose a PDF or DOCX up to 5 MB.' : '')}}/></Field>{fileError && <p role="alert" className="text-sm text-danger">{fileError}</p>}<label className="flex min-h-11 items-center gap-3 text-sm"><input required type="checkbox"/> I understand this uses a canned suggestion.</label><Button type="submit">Preview sample suggestion</Button></form>}
-      {onboard === 8 && <form className="grid gap-3" onSubmit={e => {e.preventDefault(); if (suggestion.trim()) setProfile({...profile, skills: [...new Set([...skillList(profile.skills), suggestion.trim()])].join(', ')}); setNotice('Profile saved.'); finish()}}><div className={`${card} border-dashed p-4`}><p className={`${label} mb-2 text-pine`}>Suggested · Sample only</p><Field name="Skill to add"><input className={input} value={suggestion} onChange={e => setSuggestion(e.target.value)} required/></Field><p className="mt-2 text-sm text-stone">Nothing joins your profile until you say so.</p></div><Button type="submit">Add to my profile</Button><Button variant="text" onClick={finish}>Skip suggestion</Button></form>}
+      {onboard === 5 && <>{dial}<p className="mt-3 text-sm text-stone">You can change this anytime in You → Privacy.</p><Button className="mt-4" onClick={next}>Save and continue</Button></>}
+      {onboard === 6 && <div className="grid gap-3">
+        {[{ title: 'Try a sample resume', desc: 'Review and approve each suggested entry.', icon: 'file' as const, action: next }, { title: 'Build it by hand', desc: 'Add skills and projects yourself.', icon: 'plus' as const, action: manual }].map(option => <button key={option.title} onClick={option.action} className={`${card} flex items-center gap-3 p-4 text-left hover:border-rust`}><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blush text-rust"><Icon name={option.icon}/></span><span className="flex-1"><span className="block font-display text-xl">{option.title}</span><span className="block text-sm text-stone">{option.desc}</span></span><Icon name="chevron" size={17}/></button>)}
+        <Button variant="text" onClick={finish}>Skip for now</Button>
+      </div>}
+      {onboard === 7 && <form className="grid gap-3" onSubmit={e => {e.preventDefault(); if (fileName && resumeConsent) draftResume()}}>
+        <p className="text-sm text-stone">Use the built-in sample or choose a fictional PDF or DOCX up to 5 MB. No file is read or uploaded; both options show the same sample draft.</p>
+        <div className={`${card} grid gap-2 border-dashed p-4`}>
+          <Field name="Choose a fictional file"><input type="file" className={input} accept=".pdf,.docx" onChange={e => {const file = e.target.files?.[0]; const ok = !!file && /\.(pdf|docx)$/i.test(file.name) && file.size > 0 && file.size <= 5_000_000; setFileName(ok ? file.name : ''); setFileError(file && !ok ? 'Choose a non-empty PDF or DOCX up to 5 MB.' : '')}}/></Field>
+          <Button variant="outline" onClick={() => {setFileName('Built-in sample resume'); setFileError('')}}>Use the built-in sample</Button>
+          {fileName && <p className="text-sm break-words text-pine">Selected: {fileName}</p>}
+        </div>
+        {fileError && <p role="alert" className="text-sm text-danger">{fileError}</p>}
+        <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={resumeConsent} onChange={e => setResumeConsent(e.target.checked)}/> I understand that this shows sample suggestions only.</label>
+        <Button type="submit" disabled={!fileName || !resumeConsent}>Prepare sample draft</Button>
+      </form>}
+      {onboard === 8 && <div className="grid gap-3" role="status" aria-label={`Demo progress: ${['Reading', 'Finding skills', 'Drafting'][parseStep]}`}>
+        <p className="text-sm text-stone">Simulating resume review. No file is being processed.</p>
+        <div className="h-0.5 bg-line"><div className={`h-full bg-pine transition-[width] ${['w-1/3', 'w-2/3', 'w-full'][parseStep]}`}/></div>
+        <ul className="flex flex-wrap gap-x-5 gap-y-1">{['Reading', 'Finding skills', 'Drafting'].map((text, i) => <li key={text} className={`text-sm ${i <= parseStep ? 'font-semibold text-pine' : 'text-stone'}`}>{text}</li>)}</ul>
+      </div>}
+      {onboard === 9 && <div className="grid gap-3">
+        <p className="text-sm text-stone">Nothing joins your profile until you say so.</p>
+        <div className="flex gap-1" aria-hidden="true">{resumeSections.map((item, i) => <span key={item.key} className={`h-1.5 flex-1 rounded-full ${i <= reviewStep ? 'bg-pine' : 'bg-line'}`}/>)}</div>
+        <div className={`${card} space-y-3 border-dashed p-4`}>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-display text-xl">{section.title}</h2><span className={`${label} rounded-full border border-dashed border-pine px-2 py-1 text-pine`}>Suggested</span></div>
+          {'uncertain' in section && <p className="rounded-lg bg-oat p-2 text-sm">Check this before keeping it. The credential is not verified.</p>}
+          {editingResume ? <Field name={`Edit ${section.title.toLowerCase()} suggestion`}><input className={input} value={reviewValues[reviewStep]} onChange={e => setReviewValues(prev => prev.map((value, i) => i === reviewStep ? e.target.value : value))}/></Field> : <p className="break-words">{reviewValues[reviewStep]}</p>}
+          {'evidence' in section && <p className="text-sm text-stone italic">Sample evidence: “{section.evidence}”</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button variant={reviewChoices[reviewStep] === 'keep' ? 'primary' : 'outline'} disabled={!reviewValues[reviewStep].trim()} onClick={() => {setReviewChoices(prev => ({...prev, [reviewStep]: 'keep'})); setEditingResume(false)}}><Icon name="check" size={16}/> {reviewChoices[reviewStep] === 'keep' ? 'Keeping' : 'Keep'}</Button>
+            <Button variant="outline" onClick={() => setEditingResume(!editingResume)}>{editingResume ? 'Done editing' : 'Edit'}</Button>
+            <Button variant={reviewChoices[reviewStep] === 'skip' ? 'primary' : 'outline'} onClick={() => {setReviewChoices(prev => ({...prev, [reviewStep]: 'skip'})); setEditingResume(false)}}>{reviewChoices[reviewStep] === 'skip' ? 'Skipping' : 'Skip'}</Button>
+          </div>
+        </div>
+        <Button onClick={() => {
+          if (!lastSection) {setReviewStep(reviewStep + 1); setEditingResume(false); return}
+          const updates: Partial<Profile> = {}
+          resumeSections.forEach(({ key }, i) => {
+            const value = reviewValues[i].trim()
+            if (reviewChoices[i] === 'keep' && value) updates[key] = key === 'skills' ? [...new Set([...skillList(profile.skills), ...skillList(value)])].join(', ') : value
+          })
+          setProfile(prev => ({...prev, ...updates})); setNotice(Object.keys(updates).length ? 'Your approved entries are on your profile.' : 'No suggestions were added.'); finish()
+        }}>{lastSection ? 'Add to my profile' : 'Next section'} <Icon name="arrow" size={17}/></Button>
+      </div>}
     </div></div>
   }
 
   function modalContent() {
     const close = () => setModal('')
+    if (modal === 'Choose a demo workspace') return <div className="grid gap-3"><p className="text-sm text-stone">Open a sample workspace without creating an account.</p><Button onClick={() => enterDemo('student')}>Open student demo</Button><Button variant="outline" onClick={() => enterDemo('employer')}>Open recruiter demo</Button></div>
+    if (modal === 'Choose a target role') {
+      const matches = [...topJobs].sort((a, b) => Number(saved.includes(b.id)) - Number(saved.includes(a.id))).filter(job => norm(`${job.title} ${companyFor(job.company).name}`).includes(norm(pickerQuery)))
+      return <div className="grid gap-3"><Field name="Search roles"><input className={input} value={pickerQuery} onChange={e => setPickerQuery(e.target.value)}/></Field>
+        {matches.length ? <div>{matches.map(job => row(job.title, () => {aimFor(job); close()}, `${companyFor(job.company).name}${saved.includes(job.id) ? ' · Saved' : ''}${job.id === target ? ' · Current target' : ''}`))}</div> : <Empty>No roles match that search.</Empty>}
+      </div>
+    }
+    if (modal === 'Application sent') return <div className="grid gap-3"><p className="flex items-center gap-2 text-sm text-pine"><Icon name="check"/> Your sample application was recorded. Nothing was sent outside this demo.</p><Button onClick={() => {close(); go('You'); setDetail('Applications')}}>Track my application</Button><Button variant="text" onClick={close}>Back to the role</Button></div>
     if (modal === 'Filters') return <form className="grid gap-3" onSubmit={e => {e.preventDefault(); const d = new FormData(e.currentTarget); setFilter({city: String(d.get('city') ?? ''), school: String(d.get('school') ?? ''), type: String(d.get('type') ?? ''), skill: String(d.get('skill') ?? ''), field: String(d.get('field') ?? ''), interested: d.has('interested')}); close()}}>
       {employer ? <Field name="Institution"><select name="school" className={input} defaultValue={filter.school}><option value="">All institutions</option>{schools.map(s => <option key={s}>{s}</option>)}</select></Field> : <Field name="City"><select name="city" className={input} defaultValue={filter.city}><option value="">All cities</option>{[...new Set(companies.map(c => c.city).concat(jobs.map(j => j.city)))].map(s => <option key={s}>{s}</option>)}</select></Field>}
       {!employer && explore === 'Roles' && <Field name="Employment type"><select name="type" className={input} defaultValue={filter.type}><option value="">All types</option>{['Full-time','Internship','Part-time'].map(s => <option key={s}>{s}</option>)}</select></Field>}
@@ -317,7 +448,7 @@ export default function App() {
       const follow = (value: 'quiet' | 'signal') => {setFollows(prev => ({...prev, [activeId]: value})); close(); setNotice(value === 'quiet' ? 'Following quietly.' : 'Interest shared in the demo.')}
       return <div className="grid gap-2"><p className="text-sm text-stone">Following never shares your full profile.</p><Button onClick={() => follow('signal')}>Yes, show I’m interested</Button><Button variant="outline" onClick={() => follow('quiet')}>Follow quietly</Button>{follows[activeId] && <Button variant="text" onClick={() => {setFollows(prev => Object.fromEntries(Object.entries(prev).filter(([id]) => id !== activeId))); close()}}>Unfollow</Button>}</div>
     }
-    if (modal === 'Apply' && activeJob) return <form className="grid gap-4" onSubmit={e => {e.preventDefault(); const note = String(new FormData(e.currentTarget).get('note')); setApplied(prev => ({...prev, [activeJob.id]: {date: new Date().toLocaleDateString(), note, profile: {...profile}}})); close(); setNotice('Sent in this demo. Track it in You → Applications.')}}><p className="text-sm text-stone">This profile snapshot will be shared in the demo for {activeJob.title}.</p>{profileProjection(profile)}<Field name="Optional note"><textarea name="note" className={input} rows={3} maxLength={800}/></Field><Button type="submit">Send application</Button></form>
+    if (modal === 'Apply' && activeJob) return <form className="grid gap-4" onSubmit={e => {e.preventDefault(); const note = String(new FormData(e.currentTarget).get('note')); setApplied(prev => ({...prev, [activeJob.id]: {date: new Date().toLocaleDateString(), note, profile: {...profile}}})); setModal('Application sent')}}><p className="text-sm text-stone">This profile snapshot will be shared in the demo for <strong>{activeJob.title}</strong>.</p>{profileProjection(profile)}<Field name="Optional note"><textarea name="note" className={input} rows={3} maxLength={800}/></Field><Button type="submit">Send application</Button></form>
     if (modal === 'Training resource') return <div className="space-y-3"><p className="font-display text-xl">{suggestion} portfolio project</p><p className="text-sm text-stone">Self-guided · Free · Helps build evidence for {suggestion}, listed for {targetJob.title}. Guidance only; this does not guarantee a job.</p><Button onClick={() => {setResources(prev => ({...prev, [suggestion]: ((prev[suggestion] ?? 0) + 1) % 4})); close()}}>{['Save project', 'Mark in progress', 'Mark done', 'Reset progress'][resources[suggestion] ?? 0]}</Button></div>
     if (modal === 'Save candidate' && candidate) return <form className="grid gap-3" onSubmit={e => {e.preventDefault(); const data = new FormData(e.currentTarget); setPipeline(prev => ({...prev,[candidate.name]:{stage: String(data.get('stage')), note: String(data.get('note'))}})); close(); setNotice('Candidate saved.')}}><p className="text-sm text-stone">{candidate.name} · My shortlist</p><Field name="Pipeline stage"><select className={input} name="stage" defaultValue={pipeline[candidate.name]?.stage ?? 'Saved'}>{stages.map(s => <option key={s}>{s}</option>)}</select></Field><Field name="Private note"><textarea className={input} name="note" defaultValue={pipeline[candidate.name]?.note} rows={2}/></Field><Button type="submit">Save to shortlist</Button>{pipeline[candidate.name] && <Button variant="text" onClick={() => {setPipeline(prev => Object.fromEntries(Object.entries(prev).filter(([n]) => n !== candidate.name))); close()}}>Remove from shortlist</Button>}</form>
     if (modal === 'Request intro' && candidate) return <form className="grid gap-3" onSubmit={e => {e.preventDefault(); const text = String(new FormData(e.currentTarget).get('intro')).trim(); if (!text) return; setThreads(prev => [...prev, {candidate: candidate.name, text, status:'Pending', messages:[]}]); close(); setNotice('Intro request sent in the demo.')}}><Field name={`Introduce yourself to ${candidate.name.split(' ')[0]}`}><textarea required className={input} name="intro" rows={4} maxLength={500} defaultValue={`Hi ${candidate.name.split(' ')[0]}, I’m Avery from ${company.name}. Your profile evidence stood out: ${candidate.proof || candidate.skills} Would you be open to an introduction?`}/></Field><p className="text-sm text-stone">They can accept or decline. Messaging opens only after they accept.</p><Button type="submit">Send request</Button></form>
@@ -325,6 +456,12 @@ export default function App() {
     if (modal === 'Reset demo profile?') return <div className="space-y-3"><p className="text-sm text-stone">This resets the demo profile and clears student activity in this session.</p><Button onClick={() => {setProfile(seedProfile); setVis(0); setContact('No one right now'); setSaved([]); setApplied({}); setFollows({}); setResources({}); setThreads(prev => prev.filter(t => t.candidate !== profile.name)); close(); setNotice('Demo profile reset.')}}>Reset profile</Button></div>
     return null
   }
+
+  if (onboard >= 0) return <div className={`min-h-screen ${employer && onboard > 0 ? 'bg-mist [--action:var(--color-pine)]' : 'bg-paper [--action:var(--color-rust)]'}`}>
+    <header className="border-b border-line bg-card"><div className="mx-auto flex min-h-17 max-w-6xl items-center justify-between gap-3 px-4 sm:px-7"><Brand/><span className={`${label} rounded-full border border-line px-2.5 py-1 text-stone`}>Demo</span></div></header>
+    <main ref={homeHeading} tabIndex={-1} className="mx-auto max-w-6xl px-4 py-6 outline-none sm:px-7 sm:py-10">{onboarding()}<footer className="mx-auto mt-5 max-w-5xl text-sm text-stone">Sample data only. Changes last until reload.</footer></main>
+    {modal && <Sheet key={modal} title={modal} close={() => setModal('')}>{modalContent()}</Sheet>}
+  </div>
 
   return <div className={`min-h-screen ${employer ? 'bg-mist [--action:var(--color-pine)]' : 'bg-paper [--action:var(--color-rust)]'}`}>
     <aside className={`fixed inset-y-0 left-0 z-20 hidden w-56 flex-col border-r border-line p-5 md:flex lg:w-60 lg:p-6 ${employer ? 'bg-ink text-white' : 'bg-card'}`}>
@@ -335,7 +472,8 @@ export default function App() {
     <div className="md:ml-56 lg:ml-60">
       <header className={`border-b border-line ${employer ? 'bg-ink text-white' : 'bg-card/65'}`}><div className="mx-auto flex min-h-17 max-w-6xl items-center justify-between gap-2 px-4 sm:px-7 lg:px-10"><div className="md:hidden"><Brand/></div><div className={`hidden md:flex items-center gap-2 text-sm font-semibold ${employer ? 'text-mist' : 'text-stone'}`}><Icon name={navigation.find(i => i.text === tab)?.icon ?? 'today'} size={17}/>{employer ? company.name : tab}{detail && onboard < 0 && <><Icon name="chevron" size={14}/>{detail}</>}</div><div className="flex items-center gap-1 sm:gap-2"><button aria-label="Switch experience" className="grid size-11 place-items-center rounded-xl md:hidden" onClick={() => setModal('Switch experience')}><Icon name="swap" size={18}/></button>{!employer && <button className="flex min-h-11 items-center gap-1.5 rounded-full border border-line bg-card px-2.5 text-sm font-semibold leading-tight text-pine hover:bg-sage" onClick={() => {setOnboard(-1); open('Privacy')}}><Icon name="lock" size={15}/><span>{visibility[vis]}</span></button>}{employer && <span className="hidden text-sm sm:inline">{company.name}</span>}</div></div></header>
       <main ref={homeHeading} tabIndex={-1} className="mx-auto max-w-6xl px-4 pt-6 pb-28 outline-none sm:px-7 sm:pt-8 md:pb-8 lg:px-10">
-        {onboard >= 0 ? onboarding() : <>{detail && <Button className="mb-3 !px-0" variant="text" onClick={() => setDetail('')}><Icon name="back" size={17}/> Back to {tab}</Button>}{detail ? details() : employer ? employerView() : studentView()}</>}
+        {detail && <Button className="mb-3 !px-0" variant="text" onClick={backToParent}><Icon name="back" size={17}/> {trail.length ? 'Back' : `Back to ${tab}`}</Button>}
+        {detail ? details() : employer ? employerView() : studentView()}
         <footer className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4 text-stone"><span className={`${label} rounded-full border border-line px-2.5 py-1`}>Demo data</span><span className="text-sm">Sample listings, not live openings · Changes last until reload</span></footer>
       </main>
     </div>
