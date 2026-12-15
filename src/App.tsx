@@ -458,7 +458,7 @@ export default function App() {
   }
 
   if (onboard >= 0) return <div className={`min-h-screen ${employer && onboard > 0 ? 'bg-mist [--action:var(--color-pine)]' : 'bg-paper [--action:var(--color-rust)]'}`}>
-    <header className="border-b border-line bg-card"><div className="mx-auto flex min-h-17 max-w-6xl items-center justify-between gap-3 px-4 sm:px-7"><Brand/><span className={`${label} rounded-full border border-line px-2.5 py-1 text-stone`}>Demo</span></div></header>
+    <header className="border-b border-line bg-card"><div className="mx-auto flex min-h-17 max-w-6xl items-center justify-between gap-3 px-4 sm:px-7 max-md:pt-[max(3rem,env(safe-area-inset-top))] max-md:pb-3"><Brand/><span className={`${label} rounded-full border border-line px-2.5 py-1 text-stone`}>Demo</span></div></header>
     <main ref={homeHeading} tabIndex={-1} className="mx-auto max-w-6xl px-4 py-6 outline-none sm:px-7 sm:py-10">{onboarding()}<footer className="mx-auto mt-5 max-w-5xl text-sm text-stone">Sample data only. Changes last until reload.</footer></main>
     {modal && <Sheet key={modal} title={modal} close={() => setModal('')}>{modalContent()}</Sheet>}
   </div>
