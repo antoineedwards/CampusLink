@@ -1,9 +1,10 @@
-@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Plus+Jakarta+Sans:ital,wght@0,400..700;1,400..700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=42dot+Sans:wght@400&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Plus+Jakarta+Sans:ital,wght@0,400..700;1,400..700&display=swap');
 @import 'tailwindcss';
 
 @theme {
   --font-sans: 'Instrument Sans', sans-serif;
   --font-display: 'Plus Jakarta Sans', 'Instrument Sans', sans-serif;
+  --font-next-move: '42dot Sans', 'Plus Jakarta Sans', sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
   --color-brand-orange: #F27D0A;
   --color-brand-navy: #031170;
